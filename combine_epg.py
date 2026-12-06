@@ -3,7 +3,6 @@ import gzip
 import io
 import time
 import datetime
-import re
 import xml.etree.ElementTree as ET
 import requests
 
@@ -11,10 +10,9 @@ import requests
 from channel_map import CHANNEL_MAPPING
 
 # =====================================================================
-# 1. EPG SOURCES (Open-EPG Primary, EPG Share)
+# 1. EPG SOURCES (106 Open-EPG Master Files + 1 Backup)
 # =====================================================================
 URLS = [
-    # --- MAIN SOURCE: OPEN-EPG ---
     "https://www.open-epg.com/files/albania.xml.gz",
     "https://www.open-epg.com/files/argentina.xml.gz",
     "https://www.open-epg.com/files/australia.xml.gz",
@@ -41,24 +39,28 @@ URLS = [
     "https://www.open-epg.com/files/estonia.xml.gz",
     "https://www.open-epg.com/files/finland.xml.gz",
     "https://www.open-epg.com/files/france.xml.gz",
-    "https://www.open-epg.com/files/georgia1.xml.gz",
+    "https://www.open-epg.com/files/georgia.xml.gz",
     "https://www.open-epg.com/files/germany.xml.gz",
-    "https://www.open-epg.com/files/ghana1.xml.gz",
+    "https://www.open-epg.com/files/ghana.xml.gz",
     "https://www.open-epg.com/files/greece.xml.gz",
     "https://www.open-epg.com/files/guatemala.xml.gz",
     "https://www.open-epg.com/files/honduras.xml.gz",
+    "https://www.open-epg.com/files/hongkong.xml.gz",
     "https://www.open-epg.com/files/hungary.xml.gz",
     "https://www.open-epg.com/files/iceland.xml.gz",
     "https://www.open-epg.com/files/india.xml.gz",
     "https://www.open-epg.com/files/indonesia.xml.gz",
     "https://www.open-epg.com/files/ireland.xml.gz",
+    "https://www.open-epg.com/files/israel.xml.gz",
     "https://www.open-epg.com/files/italy.xml.gz",
     "https://www.open-epg.com/files/ivorycoast.xml.gz",
     "https://www.open-epg.com/files/jamaica.xml.gz",
     "https://www.open-epg.com/files/japan.xml.gz",
+    "https://www.open-epg.com/files/kenya.xml.gz",
     "https://www.open-epg.com/files/korea.xml.gz",
     "https://www.open-epg.com/files/latvia.xml.gz",
     "https://www.open-epg.com/files/lithuania.xml.gz",
+    "https://www.open-epg.com/files/luxembourg.xml.gz",
     "https://www.open-epg.com/files/macau.xml.gz",
     "https://www.open-epg.com/files/macedonia.xml.gz",
     "https://www.open-epg.com/files/madagascar.xml.gz",
@@ -81,8 +83,9 @@ URLS = [
     "https://www.open-epg.com/files/pakistan.xml.gz",
     "https://www.open-epg.com/files/palestine.xml.gz",
     "https://www.open-epg.com/files/panama.xml.gz",
-    "https://www.open-epg.com/files/paraguay1.xml.gz",
+    "https://www.open-epg.com/files/paraguay.xml.gz",
     "https://www.open-epg.com/files/peru.xml.gz",
+    "https://www.open-epg.com/files/philippines.xml.gz",
     "https://www.open-epg.com/files/poland.xml.gz",
     "https://www.open-epg.com/files/portugal.xml.gz",
     "https://www.open-epg.com/files/puertorico.xml.gz",
@@ -96,11 +99,8 @@ URLS = [
     "https://www.open-epg.com/files/singapore.xml.gz",
     "https://www.open-epg.com/files/slovakia.xml.gz",
     "https://www.open-epg.com/files/slovenia.xml.gz",
-    "https://www.open-epg.com/files/southafrica1.xml.gz",
+    "https://www.open-epg.com/files/southafrica.xml.gz",
     "https://www.open-epg.com/files/spain.xml.gz",
-    "https://www.open-epg.com/files/sports1.xml.gz",
-    "https://www.open-epg.com/files/sports4.xml.gz",
-    "https://www.open-epg.com/files/sports5.xml.gz",
     "https://www.open-epg.com/files/sweden.xml.gz",
     "https://www.open-epg.com/files/switzerland.xml.gz",
     "https://www.open-epg.com/files/taiwan.xml.gz",
@@ -112,24 +112,14 @@ URLS = [
     "https://www.open-epg.com/files/uganda.xml.gz",
     "https://www.open-epg.com/files/ukraine.xml.gz",
     "https://www.open-epg.com/files/unitedkingdom.xml.gz",
-    "https://www.open-epg.com/files/unitedstates1.xml.gz",
-    "https://www.open-epg.com/files/unitedstates10.xml.gz",
-    "https://www.open-epg.com/files/unitedstates2.xml.gz",
-    "https://www.open-epg.com/files/unitedstates3.xml.gz",
-    "https://www.open-epg.com/files/unitedstates4.xml.gz",
-    "https://www.open-epg.com/files/unitedstates5.xml.gz",
-    "https://www.open-epg.com/files/unitedstates6.xml.gz",
-    "https://www.open-epg.com/files/unitedstates7.xml.gz",
-    "https://www.open-epg.com/files/unitedstates8.xml.gz",
-    "https://www.open-epg.com/files/unitedstates9.xml.gz",
+    "https://www.open-epg.com/files/unitedstates.xml.gz",
     "https://www.open-epg.com/files/uruguay.xml.gz",
     "https://www.open-epg.com/files/uzbekistan.xml.gz",
     "https://www.open-epg.com/files/venezuela.xml.gz",
-    "https://www.open-epg.com/files/vietnam1.xml.gz",
+    "https://www.open-epg.com/files/vietnam.xml.gz",
     "https://www.open-epg.com/files/zambia.xml.gz",
     "https://www.open-epg.com/files/zimbabwe.xml.gz",
-    # --- BACKUP 1: EPG SHARE ---
-    "https://epgshare01.online/epgshare01/epg_ripper_ALL_SOURCES1.xml.gz",
+    "https://epgshare01.online/epgshare01/epg_ripper_ALL_SOURCES1.xml.gz"
 ]
 
 OUTPUT_FILE = "combined_epg.xml.gz"
@@ -139,53 +129,12 @@ target_epg_ids = {v.lower() for v in CHANNEL_MAPPING.values()}
 
 # Map exactly how the channels are named in your playlist so the IPTV player can link them
 epg_to_tvgids = {}
-epg_to_search_slugs = {}
-
 for mapped_key, epg_id in CHANNEL_MAPPING.items():
     epg_low = epg_id.lower()
     if epg_low not in epg_to_tvgids:
         epg_to_tvgids[epg_low] = []
-    
     if mapped_key not in epg_to_tvgids[epg_low]:
         epg_to_tvgids[epg_low].append(mapped_key)
-    
-    clean_name = re.sub(r'\[.*?\]|\(.*?\)', ' ', mapped_key)
-    clean_name = re.sub(r'\b(fhd|uhd|hdr|hevc|4k|8k|sd|hd)\b', ' ', clean_name, flags=re.IGNORECASE)
-    slug = re.sub(r'[^a-z0-9]', '', clean_name.lower())
-    
-    if epg_low not in epg_to_search_slugs:
-        epg_to_search_slugs[epg_low] = []
-    if slug and slug not in epg_to_search_slugs[epg_low]:
-        epg_to_search_slugs[epg_low].append(slug)
-
-def fetch_github_logos():
-    print("[GitHub Actions] Fetching latest logos from tv-logo/tv-logos...")
-    country_logos = {}
-    api_url = "https://api.github.com/repos/tv-logo/tv-logos/contents/countries"
-    try:
-        res = requests.get(api_url, headers=headers, timeout=30)
-        if res.status_code == 200:
-            for country_obj in res.json():
-                if country_obj.get("type") == "dir":
-                    c_folder = country_obj["name"].lower()
-                    c_res = requests.get(country_obj["url"], headers=headers, timeout=30)
-                    if c_res.status_code == 200:
-                        logo_list = []
-                        for f in c_res.json():
-                            if f.get("type") == "file" and f["name"].endswith((".png", ".jpg", ".svg")):
-                                clean_fname = re.sub(r'[^a-z0-9]', '', os.path.splitext(f["name"])[0].lower())
-                                logo_list.append((f["download_url"], clean_fname))
-                            elif f.get("type") == "dir":
-                                sub_res = requests.get(f["url"], headers=headers, timeout=15)
-                                if sub_res.status_code == 200:
-                                    for sf in sub_res.json():
-                                        if sf.get("type") == "file" and sf["name"].endswith((".png", ".jpg", ".svg")):
-                                            clean_sfname = re.sub(r'[^a-z0-9]', '', os.path.splitext(sf["name"])[0].lower())
-                                            logo_list.append((sf["download_url"], clean_sfname))
-                        country_logos[c_folder] = logo_list
-    except Exception as e:
-        print(f"[Warning] Failed to fetch logos: {e}")
-    return country_logos
 
 channels_dict = {}
 programmes_list = []
@@ -194,8 +143,6 @@ active_channel_ids = set()
 now = datetime.datetime.now(datetime.timezone.utc)
 min_time = (now - datetime.timedelta(days=1)).strftime("%Y%m%d%H%M%S")
 max_time = (now + datetime.timedelta(days=2)).strftime("%Y%m%d%H%M%S")
-
-repo_logos = fetch_github_logos()
 
 for idx, url in enumerate(URLS, 1):
     feed_name = url.split('/')[-1]
@@ -210,9 +157,11 @@ for idx, url in enumerate(URLS, 1):
                         if cid and cid.lower() in target_epg_ids:
                             if cid.lower() not in channels_dict:
                                 
+                                # Clear existing display-names
                                 for dn in elem.findall("display-name"):
                                     elem.remove(dn)
                                 
+                                # Inject our matched playlist names so the player links them
                                 mapped_names = epg_to_tvgids.get(cid.lower(), [])
                                 for playlist_name in mapped_names:
                                     dn_exact = ET.SubElement(elem, "display-name")
@@ -221,34 +170,7 @@ for idx, url in enumerate(URLS, 1):
                                 dn_fallback = ET.SubElement(elem, "display-name")
                                 dn_fallback.text = cid
                                 
-                                # Resolve Logo
-                                best_logo = None
-                                search_slugs = epg_to_search_slugs.get(cid.lower(), [])
-                                for slug in search_slugs:
-                                    if not slug: continue
-                                    for folder_items in repo_logos.values():
-                                        for dl_url, clean_fname in folder_items:
-                                            if slug == clean_fname:
-                                                best_logo = dl_url
-                                                break
-                                            elif slug in clean_fname:
-                                                if re.search(r'\d$', slug):
-                                                    match_idx = clean_fname.find(slug)
-                                                    next_char_idx = match_idx + len(slug)
-                                                    if next_char_idx < len(clean_fname) and clean_fname[next_char_idx].isdigit():
-                                                        continue
-                                                best_logo = dl_url
-                                                break
-                                        if best_logo: break
-                                    if best_logo: break
-
-                                if best_logo:
-                                    icon_elem = elem.find("icon")
-                                    if icon_elem is not None:
-                                        icon_elem.set("src", best_logo)
-                                    else:
-                                        icon_elem = ET.SubElement(elem, "icon")
-                                        icon_elem.set("src", best_logo)
+                                # The native Open-EPG <icon src="..."> tag is left exactly as-is
 
                                 channels_dict[cid.lower()] = ET.tostring(elem, encoding="unicode")
                         elem.clear()
@@ -267,9 +189,9 @@ for idx, url in enumerate(URLS, 1):
 
 valid_channels = list(channels_dict.values())
 
-print(f"Matched Channels with Data: {len(valid_channels)} | Programmes: {len(programmes_list)}")
+print(f"\nMatched Channels with Data: {len(valid_channels)} | Programmes: {len(programmes_list)}")
 
-print("Writing strictly filtered EPG file with injected logos...")
+print("Writing strictly filtered EPG file...")
 with gzip.open(OUTPUT_FILE, "wt", encoding="utf-8") as gz_out:
     gz_out.write('<?xml version="1.0" encoding="UTF-8"?>\n<tv generator-info-name="epg-combiner">\n')
     for ch_xml in valid_channels:
